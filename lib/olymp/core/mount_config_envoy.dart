@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import '../contracts/envoy_decision.dart';
 import '../env/olymp_config.dart';
 import 'archives_keeper.dart';
@@ -22,7 +24,15 @@ class MountConfigEnvoy {
 
   Future<EnvoyDecision> dispatch(Map<String, dynamic> body) async {
     if (OlympConfig.realmEndpoint.isEmpty) {
+      if (kDebugMode) {
+        debugPrint('[Envoy] realmEndpoint is empty - check env/envoy_endpoint.dart');
+      }
       return EnvoyDecision.failure('No endpoint configured');
+    }
+
+    if (kDebugMode) {
+      debugPrint('[Envoy] POST ${OlympConfig.realmEndpoint}');
+      debugPrint('[Envoy] body keys: ${body.keys.toList()}');
     }
 
     try {
@@ -33,6 +43,14 @@ class MountConfigEnvoy {
             body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 15));
+
+      if (kDebugMode) {
+        debugPrint('[Envoy] HTTP ${response.statusCode}');
+        final preview = response.body.length > 600
+            ? '${response.body.substring(0, 600)}...'
+            : response.body;
+        debugPrint('[Envoy] body: $preview');
+      }
 
       if (response.statusCode != 200) {
         return EnvoyDecision.failure('HTTP ${response.statusCode}');
@@ -49,6 +67,7 @@ class MountConfigEnvoy {
       }
       return decision;
     } catch (err) {
+      if (kDebugMode) debugPrint('[Envoy] dispatch failed: $err');
       return EnvoyDecision.failure(err.toString());
     }
   }

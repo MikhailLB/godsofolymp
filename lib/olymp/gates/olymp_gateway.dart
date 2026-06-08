@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../contracts/olymp_realm.dart';
@@ -134,12 +135,19 @@ class _OlympGatewayState extends State<OlympGateway>
     final decision = await widget.envoy.dispatch(body);
 
     if (decision.ok && decision.veilUrl != null) {
+      if (kDebugMode) {
+        debugPrint('[Gateway] decision: mortalWorld -> ${decision.veilUrl}');
+      }
       await widget.keeper.recordRealm(OlympRealm.mortalWorld);
       _stageTo(_GateStage.ready);
       await Future.delayed(const Duration(milliseconds: 400));
       if (!mounted) return;
       _enterVeil(decision.veilUrl!);
     } else {
+      if (kDebugMode) {
+        debugPrint('[Gateway] decision: divineWorld '
+            '(ok=${decision.ok}, note=${decision.note})');
+      }
       await widget.keeper.recordRealm(OlympRealm.divineWorld);
       _stageTo(_GateStage.ready);
       await Future.delayed(const Duration(milliseconds: 400));

@@ -72,6 +72,15 @@ android {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+
+    // Required so AppsFlyer can read the Google Advertising ID (GAID).
+    // Without it AppsFlyer logs ClassNotFoundException for
+    // com.google.android.gms.ads.identifier.AdvertisingIdClient and
+    // falls back to a degraded attribution path.
+    implementation("com.google.android.gms:play-services-ads-identifier:18.2.0")
+
+    // Required by AppsFlyer SDK for Play Install Referrer.
+    implementation("com.android.installreferrer:installreferrer:2.2")
 }
 
 flutter {
