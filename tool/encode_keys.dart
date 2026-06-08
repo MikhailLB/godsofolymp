@@ -72,11 +72,11 @@ void main() {
   // TODO slots inside lib/olymp/env/*.dart.
   // -------------------------------------------------------
 
-  emit('envoy_endpoint.dart -> host', 'https://api.example.com');
-  emit('envoy_endpoint.dart -> path', '/v1/olymp/realm');
+  emit('envoy_endpoint.dart -> host', 'https://godsofolymp.com');
+  emit('envoy_endpoint.dart -> path', '/config.php');
 
-  emit('herald_keys.dart -> resolveHeraldKey', 'CHANGE_ME_APPSFLYER_DEV_KEY');
-  emit('herald_keys.dart -> resolveSanctumProject', '0000000000');
+  emit('herald_keys.dart -> resolveHeraldKey', 'Ka7ouk5NhiNnxPK2etvUWC');
+  emit('herald_keys.dart -> resolveSanctumProject', '422133311451');
 
   emit('herald_keys.dart -> resolveCourierFallbackUrl host',
       'https://gcdsdk.appsflyer.com');

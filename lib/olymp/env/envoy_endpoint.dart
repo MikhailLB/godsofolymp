@@ -10,12 +10,14 @@ import '../cipher/obscure.dart';
 // ============================================================
 
 /// Decoded full URL for the realm-decision POST endpoint.
-/// Returns an empty string while no payload is provisioned.
 String resolveEnvoyUrl() {
-  // TODO: paste host bytes from tool/encode_keys.dart.
-  const host = <int>[];
-  // TODO: paste path bytes from tool/encode_keys.dart.
-  const path = <int>[];
+  const host = <int>[
+    0x09, 0x9D, 0x01, 0xA4, 0xFE, 0x60, 0x47, 0x2A, 0xAA, 0x66, 0x28, 0x72,
+    0x94, 0xC9, 0x57, 0xD3, 0x15, 0xE9, 0xB5, 0x96, 0x99, 0x50, 0x66,
+  ];
+  const path = <int>[
+    0x4E, 0x8A, 0x1A, 0xBA, 0xEB, 0x33, 0x0F, 0x2B, 0xBD, 0x61, 0x3C,
+  ];
   if (host.isEmpty) return '';
   return unveil(host) + unveil(path);
 }

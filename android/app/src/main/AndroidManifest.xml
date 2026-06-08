@@ -34,14 +34,13 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
 
-            <!-- AppsFlyer OneLink deep links (replace host and path with real values). -->
+            <!-- Site + AppsFlyer OneLink deep links. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="godsofolymp.onelink.me" />
+                <data android:scheme="https" android:host="godsofolymp.com" />
+                <data android:scheme="https" android:host="godsofolymp.onelink.me" />
             </intent-filter>
         </activity>
 
