@@ -68,36 +68,40 @@ class _AetherBrokenGateState extends State<AetherBrokenGate>
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0B1A3A),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            isLandscape ? _kLandscapeArt : _kPortraitArt,
-            fit: BoxFit.cover,
-            width: size.width,
-            height: size.height,
-            errorBuilder: (_, _, _) =>
-                const ColoredBox(color: Color(0xFF0B1A3A)),
-          ),
-          Positioned(
-            left: isLandscape ? size.width * 0.28 : size.width * 0.08,
-            right: isLandscape ? size.width * 0.28 : size.width * 0.08,
-            bottom: isLandscape
-                ? size.height * 0.08
-                : size.height * 0.075,
-            child: ScaleTransition(
-              scale: _pressScale,
-              child: _ThunderButton(
-                animation: _pulseCtrl,
-                isBusy: _restoring,
-                onTap: _retry,
-                label: _restoring ? 'Restoring aether...' : 'Retry',
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (_, _) {},
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0B1A3A),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              isLandscape ? _kLandscapeArt : _kPortraitArt,
+              fit: BoxFit.cover,
+              width: size.width,
+              height: size.height,
+              errorBuilder: (_, _, _) =>
+                  const ColoredBox(color: Color(0xFF0B1A3A)),
+            ),
+            Positioned(
+              left: isLandscape ? size.width * 0.28 : size.width * 0.08,
+              right: isLandscape ? size.width * 0.28 : size.width * 0.08,
+              bottom: isLandscape
+                  ? size.height * 0.08
+                  : size.height * 0.075,
+              child: ScaleTransition(
+                scale: _pressScale,
+                child: _ThunderButton(
+                  animation: _pulseCtrl,
+                  isBusy: _restoring,
+                  onTap: _retry,
+                  label: _restoring ? 'Restoring aether...' : 'Retry',
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -288,32 +288,36 @@ class _OlympGatewayState extends State<OlympGateway>
       _GateStage.ready => 1.0,
     };
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0B1A3A),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            asset,
-            fit: BoxFit.cover,
-            width: size.width,
-            height: size.height,
-            errorBuilder: (_, _, _) =>
-                const ColoredBox(color: Color(0xFF0B1A3A)),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: MediaQuery.of(context).padding.bottom +
-                (isLandscape ? 32 : 64),
-            child: Center(
-              child: SizedBox(
-                width: isLandscape ? size.width * 0.42 : size.width * 0.72,
-                child: _RuneBar(progress: progress, animation: _glow),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (_, _) {},
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0B1A3A),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              asset,
+              fit: BoxFit.cover,
+              width: size.width,
+              height: size.height,
+              errorBuilder: (_, _, _) =>
+                  const ColoredBox(color: Color(0xFF0B1A3A)),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: MediaQuery.of(context).padding.bottom +
+                  (isLandscape ? 32 : 64),
+              child: Center(
+                child: SizedBox(
+                  width: isLandscape ? size.width * 0.42 : size.width * 0.72,
+                  child: _RuneBar(progress: progress, animation: _glow),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

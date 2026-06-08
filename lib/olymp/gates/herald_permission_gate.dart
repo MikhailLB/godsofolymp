@@ -86,67 +86,71 @@ class _HeraldPermissionGateState extends State<HeraldPermissionGate> {
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            isLandscape ? _kLandscapeArt : _kPortraitArt,
-            fit: BoxFit.cover,
-            width: size.width,
-            height: size.height,
-            errorBuilder: (_, _, _) =>
-                const ColoredBox(color: Color(0xFF0B1A3A)),
-          ),
-          if (!isLandscape)
-            Positioned(
-              left: size.width * 0.09,
-              right: size.width * 0.09,
-              bottom: size.height * 0.07,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _AcceptBolt(
-                    label: 'Allow Heralds',
-                    onTap: _busy ? null : _onAccept,
-                  ),
-                  const SizedBox(height: 16),
-                  _SkipText(
-                    label: 'Not now',
-                    onTap: _busy ? null : _onSkip,
-                  ),
-                ],
-              ),
-            )
-          else
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: size.height * 0.07,
-              child: Center(
-                child: SizedBox(
-                  width: size.width * 0.34,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _AcceptBolt(
-                        label: 'Allow Heralds',
-                        onTap: _busy ? null : _onAccept,
-                        compact: true,
-                      ),
-                      const SizedBox(height: 8),
-                      _SkipText(
-                        label: 'Not now',
-                        onTap: _busy ? null : _onSkip,
-                        compact: true,
-                      ),
-                    ],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (_, _) {},
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              isLandscape ? _kLandscapeArt : _kPortraitArt,
+              fit: BoxFit.cover,
+              width: size.width,
+              height: size.height,
+              errorBuilder: (_, _, _) =>
+                  const ColoredBox(color: Color(0xFF0B1A3A)),
+            ),
+            if (!isLandscape)
+              Positioned(
+                left: size.width * 0.09,
+                right: size.width * 0.09,
+                bottom: size.height * 0.07,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _AcceptBolt(
+                      label: 'Allow',
+                      onTap: _busy ? null : _onAccept,
+                    ),
+                    const SizedBox(height: 16),
+                    _SkipText(
+                      label: 'Skip',
+                      onTap: _busy ? null : _onSkip,
+                    ),
+                  ],
+                ),
+              )
+            else
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: size.height * 0.07,
+                child: Center(
+                  child: SizedBox(
+                    width: size.width * 0.34,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _AcceptBolt(
+                          label: 'Allow',
+                          onTap: _busy ? null : _onAccept,
+                          compact: true,
+                        ),
+                        const SizedBox(height: 8),
+                        _SkipText(
+                          label: 'Skip',
+                          onTap: _busy ? null : _onSkip,
+                          compact: true,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

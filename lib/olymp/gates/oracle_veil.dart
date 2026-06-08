@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -307,11 +308,21 @@ class _OracleVeilState extends State<OracleVeil>
     } catch (_) {}
   }
 
-  Future<bool> _onBack() async {
-    if (await _wv.canGoBack()) {
-      await _wv.goBack();
+  Future<void> _onBack() async {
+    if (!mounted) return;
+    try {
+      final canGoBack = await _wv.canGoBack();
+      if (kDebugMode) {
+        debugPrint('[Veil] back gesture | canGoBack=$canGoBack');
+      }
+      if (!mounted) return;
+      if (canGoBack) {
+        await _wv.goBack();
+      }
+      // Else: stay put. Never exit the app from gray realm.
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Veil] back error: $e');
     }
-    return false;
   }
 
   @override
