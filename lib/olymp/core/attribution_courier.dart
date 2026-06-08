@@ -12,20 +12,24 @@ import 'mortal_http_envoy.dart';
 // ============================================================
 // ATTRIBUTION COURIER - AppsFlyer wrapper
 // ============================================================
-// Manages the AppsFlyer SDK lifecycle and assembles the JSON
-// body posted to the realm decision endpoint.
+// Owns the AppsFlyer SDK lifecycle, captures the three flavours
+// of attribution data (install conversion, app-open attribution,
+// deep link), and assembles the JSON body posted to the realm
+// decision endpoint.
 //
-// Three callbacks are wired up:
-//   * onInstallConversionData  - first-launch attribution
-//   * onAppOpenAttribution     - returning-launch attribution
-//   * onDeepLinking            - OneLink / UDL deep links
+// ⚠️  PLATFORM-CHANNEL MAP TYPING
+// The Flutter plugin (appsflyer_sdk 6.18) delivers the conversion
+// payload through a MethodChannel that yields
+// `Map<dynamic, dynamic>` (because `jsonDecode` is used inside
+// the plugin). A naive `data is Map<String, dynamic>` check FAILS
+// silently because Dart Map generics are invariant. That bug
+// would make the body we POST to the realm endpoint lose all
+// attribution fields (af_status, media_source, campaign, ...)
+// and look organic to every back-end.
 //
-// Organic false-positive mitigation:
-//   When the first install callback returns `af_status == Organic`
-//   we delay `OlympConfig.courierRetryDelay` seconds and call the
-//   GCD endpoint directly with a Bearer token. The newer payload
-//   wins. This catches the well-known AppsFlyer SDK race where
-//   paid installs are mis-flagged as organic.
+// All map-shaped values coming from AppsFlyer therefore go through
+// `_normaliseMap` which deep-converts `Map<dynamic, dynamic>` to
+// `Map<String, dynamic>`.
 // ============================================================
 
 class AttributionCourier {
@@ -40,6 +44,29 @@ class AttributionCourier {
 
   bool _started = false;
 
+  /// Deep-converts an arbitrarily typed map (typically
+  /// `Map<dynamic, dynamic>`) into a `Map<String, dynamic>` while
+  /// also normalising nested maps and lists. Returns null if the
+  /// input is not map-shaped.
+  static Map<String, dynamic>? _normaliseMap(Object? raw) {
+    if (raw is Map) {
+      final out = <String, dynamic>{};
+      raw.forEach((k, v) {
+        final key = k?.toString();
+        if (key == null) return;
+        out[key] = _normaliseValue(v);
+      });
+      return out;
+    }
+    return null;
+  }
+
+  static Object? _normaliseValue(Object? v) {
+    if (v is Map) return _normaliseMap(v);
+    if (v is List) return v.map(_normaliseValue).toList();
+    return v;
+  }
+
   Future<void> launch() async {
     if (_started) return;
     _started = true;
@@ -51,51 +78,95 @@ class AttributionCourier {
       timeToWaitForATTUserAuthorization: 10,
     );
 
+    if (kDebugMode) {
+      debugPrint('[Courier] launch dev_key='
+          '${OlympConfig.heraldDevKey.isEmpty ? "<empty>" : "<set>"} '
+          'bundle=${OlympConfig.mortalBundle}');
+    }
+
     _sdk = AppsflyerSdk(options);
 
-    _sdk!.onInstallConversionData((data) async {
-      final raw = data is Map<String, dynamic> ? data : <String, dynamic>{};
-      final payload = (raw['payload'] is Map<String, dynamic>
-              ? raw['payload'] as Map<String, dynamic>
-              : raw)
-          .cast<String, dynamic>();
+    _sdk!.onInstallConversionData((rawData) async {
       if (kDebugMode) {
-        debugPrint('[Courier] onInstallConversionData: $payload');
+        debugPrint('[Courier] onInstallConversionData raw: $rawData');
+        debugPrint('[Courier] onInstallConversionData runtimeType: '
+            '${rawData?.runtimeType}');
+      }
+
+      final wrapper = _normaliseMap(rawData) ?? <String, dynamic>{};
+      var payload = _normaliseMap(wrapper['payload']) ?? wrapper;
+
+      if (kDebugMode) {
+        debugPrint('[Courier] install payload keys: ${payload.keys.toList()}');
+        debugPrint('[Courier] install af_status=${payload['af_status']} '
+            'media_source=${payload['media_source']} '
+            'campaign=${payload['campaign']} '
+            'is_first_launch=${payload['is_first_launch']}');
       }
 
       if (payload['af_status'] == 'Organic') {
+        if (kDebugMode) {
+          debugPrint('[Courier] organic on first cb -> waiting '
+              '${OlympConfig.courierRetryDelay}s then GCD retry');
+        }
         await Future<void>.delayed(
             Duration(seconds: OlympConfig.courierRetryDelay));
         final fresh = await _replayConversion();
-        _installPayload = fresh ?? payload;
-      } else {
-        _installPayload = payload;
+        if (fresh != null) {
+          if (kDebugMode) {
+            debugPrint('[Courier] GCD retry payload keys: '
+                '${fresh.keys.toList()}');
+            debugPrint('[Courier] GCD af_status=${fresh['af_status']} '
+                'media_source=${fresh['media_source']}');
+          }
+          payload = fresh;
+        } else if (kDebugMode) {
+          debugPrint('[Courier] GCD retry returned null - keeping Organic');
+        }
       }
 
+      _installPayload = payload;
       if (!_installSignal.isCompleted) {
-        _installSignal.complete(_installPayload ?? <String, dynamic>{});
+        _installSignal.complete(payload);
       }
     });
 
-    _sdk!.onAppOpenAttribution((data) {
-      final raw = data is Map<String, dynamic> ? data : <String, dynamic>{};
-      final payload = (raw['payload'] is Map<String, dynamic>
-              ? raw['payload'] as Map<String, dynamic>
-              : raw)
-          .cast<String, dynamic>();
+    _sdk!.onAppOpenAttribution((rawData) {
+      if (kDebugMode) {
+        debugPrint('[Courier] onAppOpenAttribution raw: $rawData');
+      }
+      final wrapper = _normaliseMap(rawData) ?? <String, dynamic>{};
+      final payload = _normaliseMap(wrapper['payload']) ?? wrapper;
       _openPayload = payload;
+      if (kDebugMode) {
+        debugPrint('[Courier] app-open payload keys: ${payload.keys.toList()}');
+      }
     });
 
     _sdk!.onDeepLinking((result) {
+      if (kDebugMode) {
+        debugPrint('[Courier] onDeepLinking status=${result.status} '
+            'error=${result.error}');
+      }
       try {
         final link = result.deepLink;
         if (link != null) {
-          final ce = link.clickEvent;
-          if (ce.isNotEmpty) {
-            _deepLinkPayload = ce.cast<String, dynamic>();
+          final ce = _normaliseMap(link.clickEvent);
+          if (ce != null && ce.isNotEmpty) {
+            _deepLinkPayload = ce;
+            if (kDebugMode) {
+              debugPrint('[Courier] deepLink clickEvent keys: '
+                  '${ce.keys.toList()}');
+              debugPrint('[Courier] deepLink af_status=${ce['af_status']} '
+                  'media_source=${ce['media_source']} '
+                  'campaign=${ce['campaign']} '
+                  'deep_link_value=${ce['deep_link_value']}');
+            }
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        if (kDebugMode) debugPrint('[Courier] deepLink parse failed: $e');
+      }
       if (!_deepLinkSignal.isCompleted) {
         _deepLinkSignal.complete();
       }
@@ -107,22 +178,30 @@ class AttributionCourier {
         registerOnAppOpenAttributionCallback: true,
         registerOnDeepLinkingCallback: true,
       );
+      if (kDebugMode) debugPrint('[Courier] initSdk completed');
     } catch (e) {
       if (kDebugMode) debugPrint('[Courier] initSdk failed: $e');
     }
   }
 
-  /// AppsFlyer GCD fallback - second chance to fetch the real
-  /// attribution after a false-organic first callback.
+  /// GCD fallback - second chance to fetch real attribution after
+  /// a false-organic first callback.
   Future<Map<String, dynamic>?> _replayConversion() async {
     try {
       final uid = await readCourierId();
-      if (uid == null || uid.isEmpty) return null;
+      if (uid == null || uid.isEmpty) {
+        if (kDebugMode) debugPrint('[Courier] GCD: courier id missing');
+        return null;
+      }
       final appId = Platform.isIOS
           ? OlympConfig.iosStoreId
           : OlympConfig.mortalBundle;
       final url = resolveCourierFallbackUrl(appId, uid);
-      if (url.isEmpty) return null;
+      if (url.isEmpty) {
+        if (kDebugMode) debugPrint('[Courier] GCD: fallback URL empty');
+        return null;
+      }
+      if (kDebugMode) debugPrint('[Courier] GCD GET $url');
 
       final resp = await mortalEnvoy.get(
         Uri.parse(url),
@@ -131,11 +210,18 @@ class AttributionCourier {
         },
       ).timeout(const Duration(seconds: 10));
 
+      if (kDebugMode) {
+        debugPrint('[Courier] GCD HTTP ${resp.statusCode}');
+        final preview = resp.body.length > 400
+            ? '${resp.body.substring(0, 400)}...'
+            : resp.body;
+        debugPrint('[Courier] GCD body: $preview');
+      }
+
       if (resp.statusCode != 200) return null;
-      final decoded = jsonDecode(resp.body);
-      if (decoded is Map<String, dynamic>) return decoded;
-      return null;
-    } catch (_) {
+      return _normaliseMap(jsonDecode(resp.body));
+    } catch (e) {
+      if (kDebugMode) debugPrint('[Courier] GCD failed: $e');
       return null;
     }
   }
@@ -147,18 +233,28 @@ class AttributionCourier {
   }) {
     return _installSignal.future.timeout(
       hardTimeout,
-      onTimeout: () => <String, dynamic>{},
+      onTimeout: () {
+        if (kDebugMode) {
+          debugPrint('[Courier] install signal TIMED OUT after '
+              '${hardTimeout.inSeconds}s - proceeding with empty payload');
+        }
+        return <String, dynamic>{};
+      },
     );
   }
 
   Future<void> awaitDeepLinkSignal({
     Duration hardTimeout = const Duration(seconds: 5),
   }) async {
-    await _deepLinkSignal.future.timeout(hardTimeout, onTimeout: () {});
+    await _deepLinkSignal.future.timeout(hardTimeout, onTimeout: () {
+      if (kDebugMode) {
+        debugPrint('[Courier] deep-link signal timed out after '
+            '${hardTimeout.inSeconds}s');
+      }
+    });
   }
 
-  /// AppsFlyer install UID (`getAppsFlyerUID`). May be null when
-  /// the SDK has not yet bootstrapped.
+  /// AppsFlyer install UID (`getAppsFlyerUID`).
   Future<String?> readCourierId() async {
     if (_sdk == null) return null;
     try {
@@ -195,7 +291,16 @@ class AttributionCourier {
     }
 
     if (kDebugMode) {
-      debugPrint('[Courier] Realm body: ${jsonEncode(body)}');
+      debugPrint('[Courier] -------- realm payload --------');
+      debugPrint('[Courier]   af_status      = ${body['af_status']}');
+      debugPrint('[Courier]   media_source   = ${body['media_source']}');
+      debugPrint('[Courier]   campaign       = ${body['campaign']}');
+      debugPrint('[Courier]   is_first_launch= ${body['is_first_launch']}');
+      debugPrint('[Courier]   af_id          = ${body['af_id']}');
+      debugPrint('[Courier]   bundle_id      = ${body['bundle_id']}');
+      debugPrint('[Courier]   keys           = ${body.keys.toList()}');
+      debugPrint('[Courier]   full json      = ${jsonEncode(body)}');
+      debugPrint('[Courier] -------------------------------');
     }
     return body;
   }
